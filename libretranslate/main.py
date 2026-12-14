@@ -265,7 +265,6 @@ def get_args():
 
 
 def main():
-    # Fixes gunicorn worker exit hang, see issue #1042
     from libretranslate.app import create_app
 
     args = get_args()
