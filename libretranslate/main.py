@@ -3,7 +3,6 @@ import operator
 import sys
 import os
 
-from libretranslate.app import create_app
 from libretranslate.default_values import DEFAULT_ARGUMENTS as DEFARGS
 from werkzeug.serving import run_simple
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
@@ -266,6 +265,9 @@ def get_args():
 
 
 def main():
+    # Fixes gunicorn worker exit hang, see issue #1042
+    from libretranslate.app import create_app
+
     args = get_args()
 
     if args.url_prefix:
