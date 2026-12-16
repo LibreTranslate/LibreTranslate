@@ -198,7 +198,7 @@ _default_options_objects = [
     },
     {
         'name': 'MAX_LOADED_MODELS',
-        'default_value': 0,
+        'default_value': 8,
         'value_type': 'int'
     },
     {
