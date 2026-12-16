@@ -3,7 +3,7 @@ import threading
 from collections import OrderedDict
 
 import onnxruntime as ort
-from argostranslate.translate import PackageTranslation
+from argostranslate.translate import ITranslation, PackageTranslation
 
 lock = threading.Lock()
 loaded = OrderedDict()
@@ -12,6 +12,7 @@ max_loaded_models = 0
 # MiniSBDSentencizer creates one onnxruntime session per package translation.
 # The default CPU arena reserves memory per session that is never returned.
 _orig_session_options = ort.SessionOptions
+
 
 def _session_options_without_arena(*args, **kwargs):
     options = _orig_session_options(*args, **kwargs)
@@ -39,8 +40,8 @@ def setup(args):
             loaded.clear()
 
 
-def _leaves(translation):
-    leaves = []
+def _package_translations(translation):
+    package_translations = []
     seen = set()
     stack = [translation]
     while stack:
@@ -58,43 +59,40 @@ def _leaves(translation):
             stack.append(t1)
             stack.append(t2)
         elif isinstance(obj, PackageTranslation):
-            leaves.append(obj)
-    return leaves
+            package_translations.append(obj)
+    return package_translations
 
 
 def _evict():
     evicted = False
     while len(loaded) > max_loaded_models:
-        _, leaf = loaded.popitem(last=False)
-        leaf.translator = None
-        sentencizer = getattr(leaf, "sentencizer", None)
+        _, package_translation = loaded.popitem(last=False)
+        package_translation.translator = None
+        sentencizer = getattr(package_translation, "sentencizer", None)
         if sentencizer is not None and getattr(sentencizer, "detector", None) is not None:
             sentencizer.detector = None
         evicted = True
     return evicted
 
 
-class CappedTranslation:
+class CappedTranslation(ITranslation):
     def __init__(self, underlying):
         self.underlying = underlying
         self.from_lang = underlying.from_lang
         self.to_lang = underlying.to_lang
 
     def hypotheses(self, input_text, num_hypotheses=4):
-        leaves = _leaves(self.underlying)
-        if not leaves or max_loaded_models <= 0:
+        package_translations = _package_translations(self.underlying)
+        if not package_translations or max_loaded_models <= 0:
             return self.underlying.hypotheses(input_text, num_hypotheses)
 
         with lock:
-            for leaf in leaves:
-                loaded[id(leaf)] = leaf
-                loaded.move_to_end(id(leaf))
+            for package_translation in package_translations:
+                loaded[id(package_translation)] = package_translation
+                loaded.move_to_end(id(package_translation))
             if _evict():
                 _malloc_trim()
             return self.underlying.hypotheses(input_text, num_hypotheses)
-
-    def translate(self, input_text):
-        return self.hypotheses(input_text, num_hypotheses=1)[0].value
 
 
 def wrap(translation):
