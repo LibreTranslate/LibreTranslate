@@ -18,8 +18,6 @@ def _session_options_without_arena(*args, **kwargs):
     options.enable_cpu_mem_arena = False
     return options
 
-ort.SessionOptions = _session_options_without_arena
-
 
 def _malloc_trim():
     try:
@@ -32,6 +30,8 @@ def setup(args):
     global max_loaded_models
 
     max_loaded_models = args.max_loaded_models
+    if max_loaded_models > 0:
+        ort.SessionOptions = _session_options_without_arena
     with lock:
         if max_loaded_models > 0:
             _evict()
