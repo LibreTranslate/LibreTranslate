@@ -26,6 +26,8 @@ def normalized_lang_code(lang):
     code = "zh"
   elif code == "zh-tw":
     code = "zt"
+  elif code == "no":
+    code = "nb"
   return code
 
 class Detector:
