@@ -208,6 +208,13 @@ def get_parser():
         help="Set number of threads (%(default)s)",
     )
     parser.add_argument(
+        "--max-loaded-models",
+        default=DEFARGS['MAX_LOADED_MODELS'],
+        type=int,
+        metavar="<number of models>",
+        help="Maximum number of Argos Translate models to keep loaded in memory, 0 for unlimited (%(default)s)",
+    )
+    parser.add_argument(
         "--trust-forwarded-for",
         default=DEFARGS['TRUST_FORWARDED_FOR'],
         action="store_true",

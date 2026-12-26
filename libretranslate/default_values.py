@@ -197,6 +197,11 @@ _default_options_objects = [
         'value_type': 'int'
     },
     {
+        'name': 'MAX_LOADED_MODELS',
+        'default_value': 0,
+        'value_type': 'int'
+    },
+    {
         'name': 'TRUST_FORWARDED_FOR',
         'default_value': False,
         'value_type': 'bool'

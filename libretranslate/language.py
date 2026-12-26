@@ -3,6 +3,7 @@ from functools import lru_cache
 
 from argostranslate import translate
 
+from libretranslate import translator_cache
 from libretranslate.detect import Detector
 
 __languages = None
@@ -41,6 +42,9 @@ def load_languages():
         __languages = translate.get_installed_languages()
 
     return __languages
+
+def get_translation(src_lang, tgt_lang):
+    return translator_cache.wrap(src_lang.get_translation(tgt_lang))
 
 @lru_cache(maxsize=None)
 def load_lang_codes():

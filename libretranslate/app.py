@@ -22,9 +22,9 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.http import http_date
 from werkzeug.utils import secure_filename
 
-from libretranslate import flood, remove_translated_files, scheduler, secret, security, storage, cache
+from libretranslate import flood, remove_translated_files, scheduler, secret, security, storage, cache, translator_cache
 from libretranslate.glossary import GlossaryTranslator, MAX_WORD_LENGTH, MAX_WORDS, parse_glossary
-from libretranslate.language import model2iso, iso2model, detect_languages, improve_translation_formatting, get_language_with_fallback
+from libretranslate.language import model2iso, iso2model, detect_languages, improve_translation_formatting, get_language_with_fallback, get_translation
 from libretranslate.locales import (
     _,
     _lazy,
@@ -198,6 +198,7 @@ def create_app(args):
 
     storage.setup(args.shared_storage)
     trans_cache = cache.setup(args.translation_cache)
+    translator_cache.setup(args)
 
     if not args.disable_files_translation:
         remove_translated_files.setup(get_upload_dir())
@@ -836,7 +837,7 @@ def create_app(args):
                 batch_results = []
                 batch_alternatives = []
                 for text in q:
-                    translator = src_lang.get_translation(tgt_lang)
+                    translator = get_translation(src_lang, tgt_lang)
                     if translator is None:
                         abort(400, description=_("%(tname)s (%(tcode)s) is not available as a target language from %(sname)s (%(scode)s)", tname=_lazy(tgt_lang.name), tcode=tgt_lang.code, sname=_lazy(src_lang.name), scode=src_lang.code))
                     if glossary:
@@ -867,7 +868,7 @@ def create_app(args):
                 if num_alternatives > 0:
                     result["alternatives"] = batch_alternatives
             else:
-                translator = src_lang.get_translation(tgt_lang)
+                translator = get_translation(src_lang, tgt_lang)
                 if translator is None:
                     abort(400, description=_("%(tname)s (%(tcode)s) is not available as a target language from %(sname)s (%(scode)s)", tname=_lazy(tgt_lang.name), tcode=tgt_lang.code, sname=_lazy(src_lang.name), scode=src_lang.code))
                 if glossary:
@@ -1053,7 +1054,7 @@ def create_app(args):
                 if src_lang is None:
                     abort(400, description=_("%(lang)s is not supported", lang=detected_src_lang["language"]))
 
-            translator = src_lang.get_translation(tgt_lang)
+            translator = get_translation(src_lang, tgt_lang)
             if glossary:
                 translator = GlossaryTranslator(translator, glossary)
 
