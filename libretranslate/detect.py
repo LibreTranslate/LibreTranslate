@@ -1,18 +1,16 @@
 
-from langdetect import DetectorFactory
-
-DetectorFactory.seed = 0
-
-from langdetect import detect_langs, LangDetectException
-from langdetect.lang_detect_exception import ErrorCode
 from lexilang.detector import detect as lldetect
 
 
-def use_langdetect_rs():
-  global detect_langs, LangDetectException, ErrorCode
-  from langdetect_rs import DetectorFactory, ErrorCode, LangDetectException, detect_langs
+def get_backend(fast):
+  if fast:
+    import langdetect_rs as backend
+  else:
+    import langdetect as backend
 
-  DetectorFactory.seed = 0
+  if backend.DetectorFactory.seed is None:
+    backend.DetectorFactory.seed = 0
+  return backend
 
 
 class Language:
@@ -38,8 +36,9 @@ def normalized_lang_code(lang):
   return code
 
 class Detector:
-  def __init__(self, langcodes = ()):
+  def __init__(self, langcodes = (), backend = None):
     self.langcodes = langcodes
+    self.backend = backend
 
   def detect(self, text):
     if len(text) < 20:
@@ -47,14 +46,15 @@ class Detector:
       if conf > 0:
         return [Language(code, round(conf * 100))]
 
+    backend = self.backend if self.backend is not None else get_backend(False)
     try:
-      top_3_choices = [lang for lang in detect_langs(text) if check_lang(self.langcodes, lang)][:3]
+      top_3_choices = [lang for lang in backend.detect_langs(text) if check_lang(self.langcodes, lang)][:3]
       if not len(top_3_choices):
         return [Language("en", 0)]
       if top_3_choices[0].prob == 0:
         return [Language("en", 0)]
-    except LangDetectException as e:
-      if e.code == ErrorCode.CantDetectError:
+    except backend.LangDetectException as e:
+      if e.code == backend.lang_detect_exception.ErrorCode.CantDetectError:
         return [Language("en", 0)]
       else:
         raise e

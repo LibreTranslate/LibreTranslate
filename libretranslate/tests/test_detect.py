@@ -1,11 +1,10 @@
 import sys
+from unittest.mock import Mock
 
 import langdetect
 import pytest
 
 from libretranslate import detect
-
-pytest.importorskip("langdetect_rs")
 
 LANGCODES = ("en", "es", "fr", "de", "it", "pt", "ru", "zh", "zt", "ja", "ar", "nb")
 
@@ -31,37 +30,59 @@ TEXTS = [
 ]
 
 
-def detect_all():
+def detect_all(backend):
+    detector = detect.Detector(LANGCODES, backend)
     return [
-        [(lang.code, lang.confidence) for lang in detect.Detector(LANGCODES).detect(text)]
+        [(lang.code, lang.confidence) for lang in detector.detect(text)]
         for text in TEXTS
     ]
 
 
-@pytest.fixture
-def langdetect_backend(monkeypatch):
-    # Start from langdetect even if LT_FAST_DETECT or an earlier test switched to langdetect-rs;
-    # monkeypatch restores the module globals that use_langdetect_rs() rebinds
-    monkeypatch.setattr(detect, "detect_langs", langdetect.detect_langs)
-    monkeypatch.setattr(detect, "LangDetectException", langdetect.LangDetectException)
-    monkeypatch.setattr(detect, "ErrorCode", langdetect.lang_detect_exception.ErrorCode)
+def test_langdetect_rs_matches_langdetect():
+    langdetect_rs = pytest.importorskip("langdetect_rs")
 
-
-def test_langdetect_rs_matches_langdetect(langdetect_backend):
-    expected = detect_all()
+    expected = detect_all(detect.get_backend(False))
     assert expected[TEXTS.index(NORWEGIAN)][0][0] == "nb"
 
-    detect.use_langdetect_rs()
+    backend = detect.get_backend(True)
+    assert backend is langdetect_rs
+    assert backend.DetectorFactory.seed == 0
+    assert langdetect.DetectorFactory.seed == 0
+    assert detect_all(backend) == expected
 
-    assert detect.detect_langs.__module__.startswith("langdetect_rs")
-    assert detect_all() == expected
+
+def test_fast_detect_requires_extra(monkeypatch):
+    monkeypatch.setitem(sys.modules, "langdetect_rs", None)
+
+    assert detect.get_backend(False) is langdetect
+    with pytest.raises(ModuleNotFoundError, match="langdetect_rs"):
+        detect.get_backend(True)
 
 
-def test_fast_detect_switches_at_startup(langdetect_backend, monkeypatch):
+def test_fast_detect_is_per_app(monkeypatch):
+    langdetect_rs = pytest.importorskip("langdetect_rs")
+
     from libretranslate.app import create_app
-    from libretranslate.main import get_args
+    from libretranslate.main import get_parser
 
-    monkeypatch.setattr(sys, "argv", ["", "--load-only", "en,es", "--fast-detect"])
-    create_app(get_args())
+    parser = get_parser()
+    parser.set_defaults(fast_detect=False, metrics=False, api_keys=False)
+    args = ["--load-only", "en,es"]
 
-    assert detect.detect_langs.__module__.startswith("langdetect_rs")
+    fast = create_app(parser.parse_args(args + ["--fast-detect"]))
+    default = create_app(parser.parse_args(args))
+
+    rust = Mock(wraps=langdetect_rs.detect_langs)
+    python = Mock(wraps=langdetect.detect_langs)
+    monkeypatch.setattr(langdetect_rs, "detect_langs", rust)
+    monkeypatch.setattr(langdetect, "detect_langs", python)
+
+    response = fast.test_client().post("/detect", json={"q": NORWEGIAN})
+    assert response.status_code == 200
+    rust.assert_called_once_with(NORWEGIAN)
+    python.assert_not_called()
+
+    response = default.test_client().post("/detect", json={"q": NORWEGIAN})
+    assert response.status_code == 200
+    python.assert_called_once_with(NORWEGIAN)
+    rust.assert_called_once_with(NORWEGIAN)

@@ -67,7 +67,7 @@ def get_language_with_fallback(lang_code, languages):
     
     return None
 
-def detect_languages(text):
+def detect_languages(text, backend=None):
     # detect batch processing
     if isinstance(text, list):
         is_batch = True
@@ -76,12 +76,13 @@ def detect_languages(text):
         text = [text]
 
     lang_codes = load_lang_codes()
+    detector = Detector(lang_codes, backend)
 
     # get the candidates
     candidates = []
     for t in text:
         try:
-            d = Detector(lang_codes).detect(t)
+            d = detector.detect(t)
             for i in range(len(d)):
                 d[i].text_length = len(t)
             candidates.extend(d)

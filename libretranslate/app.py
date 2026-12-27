@@ -185,12 +185,10 @@ def detect_translatable(src_texts):
 
 
 def create_app(args):
+    from libretranslate.detect import get_backend
     from libretranslate.init import boot
 
-    if args.fast_detect:
-        from libretranslate.detect import use_langdetect_rs
-
-        use_langdetect_rs()
+    detect_backend = get_backend(args.fast_detect)
 
     boot(args.load_only, args.update_models, args.force_update_models)
 
@@ -812,7 +810,7 @@ def create_app(args):
         translatable = detect_translatable(src_texts)
         if translatable:
           if source_lang == "auto":
-              candidate_langs = detect_languages(src_texts)
+              candidate_langs = detect_languages(src_texts, detect_backend)
               detected_src_lang = candidate_langs[0]
               src_lang = get_language_with_fallback(detected_src_lang["language"], languages)
           else:
@@ -1052,7 +1050,7 @@ def create_app(args):
 
             if source_lang == "auto":
                 src_texts = argostranslatefiles.get_texts(filepath)
-                candidate_langs = detect_languages(src_texts)
+                candidate_langs = detect_languages(src_texts, detect_backend)
                 detected_src_lang = candidate_langs[0]
                 src_lang = get_language_with_fallback(detected_src_lang["language"], languages)
                 if src_lang is None:
@@ -1189,7 +1187,7 @@ def create_app(args):
         if not q:
             abort(400, description=_("Invalid request: missing %(name)s parameter", name='q'))
 
-        return jsonify(model2iso(detect_languages(q)))
+        return jsonify(model2iso(detect_languages(q, detect_backend)))
 
     @bp.route("/frontend/settings")
     @limiter.exempt
