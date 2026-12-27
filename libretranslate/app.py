@@ -187,6 +187,11 @@ def detect_translatable(src_texts):
 def create_app(args):
     from libretranslate.init import boot
 
+    if args.fast_detect:
+        from libretranslate.detect import use_langdetect_rs
+
+        use_langdetect_rs()
+
     boot(args.load_only, args.update_models, args.force_update_models)
 
     from libretranslate.language import load_languages

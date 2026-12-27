@@ -254,6 +254,12 @@ def get_parser():
         type=str,
         help="Add a prefix like /url-prefix to URL: example.com:5000/url-prefix/",
     )
+    parser.add_argument(
+        "--fast-detect",
+        default=DEFARGS['FAST_DETECT'],
+        action="store_true",
+        help="Detect languages with langdetect-rs, which gives the same results as langdetect but faster. Requires the fast-detect extra (Python 3.9+)",
+    )
     return parser
 
 def get_args():

@@ -8,6 +8,13 @@ from langdetect.lang_detect_exception import ErrorCode
 from lexilang.detector import detect as lldetect
 
 
+def use_langdetect_rs():
+  global detect_langs, LangDetectException, ErrorCode
+  from langdetect_rs import DetectorFactory, ErrorCode, LangDetectException, detect_langs
+
+  DetectorFactory.seed = 0
+
+
 class Language:
   def __init__(self, code, confidence):
     self.code = code

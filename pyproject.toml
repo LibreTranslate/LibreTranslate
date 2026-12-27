@@ -73,6 +73,9 @@ test = [
     "types-requests",
     "pip-audit"
 ]
+fast-detect = [
+    "langdetect-rs ==0.1.2;python_version>='3.9'",
+]
 
 
 [project.urls]
@@ -92,6 +95,7 @@ allow-direct-references = true
 [tool.hatch.envs.default]
 features = [
     "test",
+    "fast-detect",
 ]
 post-install-commands = [
     "pre-commit install",

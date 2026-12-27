@@ -246,6 +246,11 @@ _default_options_objects = [
         'default_value': '',
         'value_type': 'str'
     },
+    {
+        'name': 'FAST_DETECT',
+        'default_value': False,
+        'value_type': 'bool'
+    },
 ]
 
 
